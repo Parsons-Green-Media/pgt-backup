@@ -25,7 +25,7 @@ return [
     |
     */
 
-    'path' => env('BACKUP_PATH', 'backups'),
+    'path' => env('BACKUP_PATH', 'pgt-backups'),
 
     /*
     |--------------------------------------------------------------------------

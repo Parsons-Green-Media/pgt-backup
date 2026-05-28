@@ -43,7 +43,7 @@ This creates `config/pgt-backup.php`. The defaults work out of the box if you ha
 | Variable | Default | Description |
 |---|---|---|
 | `BACKUP_DISK` | `s3` | Filesystem disk to upload to |
-| `BACKUP_PATH` | `backups` | Directory path within the disk |
+| `BACKUP_PATH` | `pgt-backups` | Directory path within the disk (root folder by default) |
 | `BACKUP_CONNECTION` | _(default DB connection)_ | Database connection to back up |
 | `BACKUP_REPLACE` | `false` | Overwrite today's backup on re-run (date-only filename) |
 | `BACKUP_KEEP` | _(none)_ | Max number of backup files to retain |
@@ -102,10 +102,10 @@ Backups are stored as gzip-compressed SQL files. The filename format depends on 
 
 ```
 # replace = false (default) — one file per run, never overwritten
-backups/2026-05-28_02-00-00_backup.sql.gz
+pgt-backups/2026-05-28_02-00-00_backup.sql.gz
 
 # replace = true — one file per day, re-running the same day overwrites it
-backups/2026-05-28_backup.sql.gz
+pgt-backups/2026-05-28_backup.sql.gz
 ```
 
 Old backups are pruned automatically after each successful run based on your retention settings.
