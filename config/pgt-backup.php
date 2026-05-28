@@ -21,7 +21,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | The directory path within the disk where backups are stored.
-    | Backups are named by timestamp: 2026-01-15_02-00-00_backup.sql.gz
+    | Filenames are controlled by the 'replace' option below.
     |
     */
 
@@ -42,16 +42,47 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Retention
+    | Replace Existing
+    |--------------------------------------------------------------------------
+    |
+    | When true, each run overwrites the backup for the current day rather than
+    | creating a new timestamped file. Useful if the backup runs more than once
+    | a day and you only want one file per day on the disk.
+    |
+    | true  → filename: 2026-05-28_backup.sql.gz       (one per day, overwrites)
+    | false → filename: 2026-05-28_02-00-00_backup.sql.gz (one per run, never overwrites)
+    |
+    */
+
+    'replace' => env('BACKUP_REPLACE', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Retention — Count
     |--------------------------------------------------------------------------
     |
     | How many backup files to keep on the disk. Once this limit is exceeded,
     | the oldest backups are pruned automatically after each successful run.
-    | Set to null to keep all backups indefinitely.
+    | Set to null to disable count-based pruning.
     |
     */
 
-    'keep' => env('BACKUP_KEEP', 30),
+    'keep' => env('BACKUP_KEEP'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Retention — Age
+    |--------------------------------------------------------------------------
+    |
+    | Delete backups older than this many days. Defaults to 30.
+    | Set to null to disable age-based pruning.
+    |
+    | Both 'keep' and 'keep_for_days' can be active simultaneously — a file is
+    | pruned if it violates either rule.
+    |
+    */
+
+    'keep_for_days' => env('BACKUP_KEEP_FOR_DAYS', 30),
 
     /*
     |--------------------------------------------------------------------------

@@ -45,9 +45,13 @@ This creates `config/pgt-backup.php`. The defaults work out of the box if you ha
 | `BACKUP_DISK` | `s3` | Filesystem disk to upload to |
 | `BACKUP_PATH` | `backups` | Directory path within the disk |
 | `BACKUP_CONNECTION` | _(default DB connection)_ | Database connection to back up |
-| `BACKUP_KEEP` | `30` | Number of backups to retain |
+| `BACKUP_REPLACE` | `false` | Overwrite today's backup on re-run (date-only filename) |
+| `BACKUP_KEEP` | _(none)_ | Max number of backup files to retain |
+| `BACKUP_KEEP_FOR_DAYS` | `30` | Delete backups older than this many days |
 | `BACKUP_CRON` | `0 2 * * *` | Cron schedule (default: 2am daily) |
 | `BACKUP_TIMEZONE` | _(app timezone)_ | Timezone for the schedule |
+
+Both `BACKUP_KEEP` and `BACKUP_KEEP_FOR_DAYS` can be set simultaneously — a file is pruned if it violates either rule.
 
 ### AWS setup
 
@@ -94,13 +98,17 @@ php artisan pgt:backup --connection=mysql --disk=s3
 
 ## Backup files
 
-Backups are stored as gzip-compressed SQL files named by timestamp:
+Backups are stored as gzip-compressed SQL files. The filename format depends on the `replace` setting:
 
 ```
+# replace = false (default) — one file per run, never overwritten
 backups/2026-05-28_02-00-00_backup.sql.gz
+
+# replace = true — one file per day, re-running the same day overwrites it
+backups/2026-05-28_backup.sql.gz
 ```
 
-Old backups beyond the `keep` limit are automatically deleted after each successful run, oldest first.
+Old backups are pruned automatically after each successful run based on your retention settings.
 
 ---
 

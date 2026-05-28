@@ -207,7 +207,8 @@ class BackupCommand extends Command
     protected function upload(string $tmpPath, string $disk): string
     {
         $path = rtrim(config('pgt-backup.path'), '/');
-        $filename = Carbon::now()->format('Y-m-d_H-i-s').'_backup.sql.gz';
+        $format = config('pgt-backup.replace') ? 'Y-m-d' : 'Y-m-d_H-i-s';
+        $filename = Carbon::now()->format($format).'_backup.sql.gz';
         $remote = "{$path}/{$filename}";
 
         $this->line("Uploading to [{$disk}://{$remote}]...");
@@ -233,21 +234,37 @@ class BackupCommand extends Command
     protected function prune(string $disk): void
     {
         $keep = config('pgt-backup.keep');
+        $keepForDays = config('pgt-backup.keep_for_days');
 
-        if (! $keep) {
+        if (! $keep && ! $keepForDays) {
             return;
         }
 
         $path = rtrim(config('pgt-backup.path'), '/');
+        $storage = Storage::disk($disk);
 
-        $files = collect(Storage::disk($disk)->files($path))
-            ->sort()
-            ->values();
+        $files = collect($storage->files($path))->sort()->values();
 
-        $toDelete = $files->slice(0, max(0, $files->count() - (int) $keep));
+        $cutoff = $keepForDays
+            ? Carbon::now()->subDays((int) $keepForDays)
+            : null;
+
+        $toDelete = $files->filter(function (string $file) use ($files, $keep, $cutoff, $storage): bool {
+            // Count-based: file is outside the last $keep files
+            if ($keep && $files->search($file) < $files->count() - (int) $keep) {
+                return true;
+            }
+
+            // Age-based: file is older than the cutoff
+            if ($cutoff && Carbon::createFromTimestamp($storage->lastModified($file))->lt($cutoff)) {
+                return true;
+            }
+
+            return false;
+        });
 
         foreach ($toDelete as $file) {
-            Storage::disk($disk)->delete($file);
+            $storage->delete($file);
             $this->line("Pruned: {$file}");
         }
     }
