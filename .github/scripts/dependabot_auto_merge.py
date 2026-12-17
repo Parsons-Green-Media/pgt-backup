@@ -24,8 +24,11 @@ PASSING = {"success", "skipped", "neutral"}
 FAILING = {"failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"}
 
 
-def gh(*args, check=True):
-    result = subprocess.run(["gh", *args], capture_output=True, text=True)
+def gh(*args, check=True, token=None):
+    env = os.environ.copy()
+    if token:
+        env["GH_TOKEN"] = token
+    result = subprocess.run(["gh", *args], capture_output=True, text=True, env=env)
     if check and result.returncode != 0:
         sys.stderr.write(result.stderr)
         raise SystemExit(result.returncode)
@@ -146,16 +149,41 @@ def main():
         raise SystemExit(1)
 
     print(f"Test suite passed. Merging PR #{PR} with {strategy}.", flush=True)
-    merged = gh(
+    merge_args = [
         "pr", "merge", PR, "--repo", REPO, strategy,
-        "--delete-branch", "--match-head-commit", SHA, check=False,
-    )
+        "--delete-branch", "--match-head-commit", SHA,
+    ]
+    merged = gh(*merge_args, check=False)
+    # GITHUB_TOKEN cannot merge a pull request that edits .github/workflows.
+    # DEPENDABOT_MERGE_TOKEN is a PAT or GitHub App token with workflows permission.
+    merge_token = os.environ.get("MERGE_TOKEN", "").strip()
+    via_secret = False
+    denied = "without `workflows` permission" in (merged.stderr or "")
+    if merged.returncode != 0 and denied and merge_token:
+        print(
+            "The Actions token cannot merge a workflow file change. Retrying with the workflows token.",
+            flush=True,
+        )
+        merged = gh(*merge_args, check=False, token=merge_token)
+        via_secret = True
     if merged.returncode != 0:
-        sys.stderr.write(merged.stderr)
+        sys.stderr.write(merged.stderr or "")
+        if denied and not merge_token:
+            print(
+                "This pull request changes a workflow file. The Actions token cannot merge it. "
+                "Add a repository secret DEPENDABOT_MERGE_TOKEN (contents, pull requests, and workflows write) and re-run.",
+                flush=True,
+            )
         state = gh_json("pr", "view", PR, "--repo", REPO, "--json", "state")["state"]
         if state != "MERGED":
-            raise SystemExit(merged.returncode)
+            raise SystemExit(merged.returncode or 1)
         print("Merged, but deleting the branch failed.", flush=True)
+
+    # A user or GitHub App token starts push workflows itself. Dispatching deploy
+    # as well would deploy twice. The Actions token does not start those workflows.
+    if via_secret:
+        print("Merged with the workflows token. The push starts the normal workflows.", flush=True)
+        return
 
     if not DEPLOY_WORKFLOW or not DEPLOY_REF:
         print("No deploy workflow to start.", flush=True)
